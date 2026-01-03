@@ -1,36 +1,124 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Picorules Studio
+
+A mini IDE for creating and testing Picorules clinical decision support rules.
+
+## Features
+
+- **Workspace Management**: Organize your rules into workspaces
+- **Rule Editor**: Monaco-based editor with Picorules syntax highlighting
+- **Live Compilation**: See compiled SQL as you type
+- **Mock Data Generation**: Generate synthetic EADV data for testing
+- **Execution**: Run rules against Neon PostgreSQL and see results
+
+## Tech Stack
+
+- **Framework**: Next.js 16 with App Router
+- **UI**: Tailwind CSS v4 + shadcn/ui
+- **Editor**: Monaco Editor
+- **Auth**: Clerk
+- **Database**: Neon PostgreSQL with Drizzle ORM
+- **State**: Zustand
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
+
+1. Node.js 20+
+2. A [Clerk](https://clerk.com) account for authentication
+3. A [Neon](https://neon.tech) PostgreSQL database
+
+### Setup
+
+1. Clone and install dependencies:
+
+```bash
+cd picorules-compiler-js-webapp
+npm install
+```
+
+2. Copy the environment template:
+
+```bash
+cp .env.example .env.local
+```
+
+3. Fill in your environment variables in `.env.local`:
+
+```env
+# Clerk
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_...
+CLERK_SECRET_KEY=sk_...
+
+# Neon PostgreSQL
+PG_HOST=your-project.neon.tech
+PG_PORT=5432
+PG_DATABASE=neondb
+PG_USER=your-user
+PG_PASSWORD=your-password
+```
+
+4. Push the database schema:
+
+```bash
+npm run db:push
+```
+
+5. Start the development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) to see the app.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Project Structure
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+src/
+├── app/
+│   ├── (auth)/         # Clerk auth pages
+│   ├── api/            # API routes
+│   │   ├── workspaces/
+│   │   ├── rules/
+│   │   └── execute/
+│   ├── studio/         # Main IDE page
+│   └── page.tsx        # Landing page
+├── components/
+│   ├── editor/         # Monaco editor
+│   ├── workspace/      # Workspace & rule lists
+│   ├── results/        # Results panel
+│   └── ui/             # shadcn/ui components
+├── lib/
+│   ├── db/             # Drizzle schema & client
+│   ├── compiler.ts     # Picorules compiler wrapper
+│   └── mocker.ts       # Mock data generator wrapper
+├── stores/             # Zustand stores
+└── types/              # TypeScript types & Zod schemas
+```
 
-## Learn More
+## Self-Hosting
 
-To learn more about Next.js, take a look at the following resources:
+### Docker
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+docker build -t picorules-studio .
+docker run -p 3000:3000 --env-file .env picorules-studio
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### PM2
 
-## Deploy on Vercel
+```bash
+npm run build
+pm2 start npm --name "picorules-studio" -- start
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Direct Node.js
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run build
+npm run start
+```
+
+## License
+
+MIT
