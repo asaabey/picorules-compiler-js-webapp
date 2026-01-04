@@ -127,12 +127,13 @@ export default function StudioPage() {
 
     try {
       const result = compileRules([{ name: currentRule.name, code: code, isActive: true }]);
-      setCompiledSql(result.sql);
+      const sqlOutput = result.sql.join('\n\n');
+      setCompiledSql(sqlOutput);
       setExecutionResults([{
         ruleId: 'compile',
         ruleName: `Compiled: ${currentRule.name}`,
         success: true,
-        sql: result.sql,
+        sql: sqlOutput,
       }]);
     } catch (error) {
       console.error('[Compile] Error:', error);
@@ -174,7 +175,7 @@ export default function StudioPage() {
         const result = compileRules([{ name: rule.name, code: rule.code, isActive: true }]);
         return {
           name: rule.name,
-          sql: result.sql,
+          sql: result.sql.join('\n\n'),
           targetTable: `rout_${rule.name.toLowerCase()}`,
         };
       });
