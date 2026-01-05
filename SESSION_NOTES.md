@@ -3,6 +3,37 @@
 ## Current Status
 Phase 5 complete - Mock Data & Execution fully integrated with Neon database.
 
+### NPM Migration Status (2026-01-06)
+All local dependencies have been successfully migrated to npm registry:
+- `picorules-compiler-js-core`: ^1.0.7
+- `picorules-compiler-js-eadv-mocker`: ^0.1.1
+
+**Application Boot Test: PASSED**
+- Dev server starts successfully (`npm run dev`)
+- Production build completes without errors (`npm run build`)
+- All npm dependencies resolve correctly (no UNMET or missing packages)
+- Auth middleware working (redirects to /login)
+- Studio page accessible via /studio route
+
+**Warning Note:** Next.js shows a deprecation warning about "middleware" file convention - should migrate to "proxy" in future.
+
+### Bug Fix (2026-01-06): SQL Execution Error
+**Issue:** Rules failed to execute with error `syntax error at or near "-"`
+
+**Root Cause:** Type mismatch between frontend and API:
+- `page.tsx` was joining `result.sql` array into a single string with `.join('\n\n')`
+- `route.ts` expected `sql: string[]` and iterated with `for (const statement of statements)`
+- When iterating a string in JS, it iterates character-by-character, so `--` comment became individual `-` characters being executed as SQL
+
+**Fix:** Changed `page.tsx` line 178 from:
+```javascript
+sql: result.sql.join('\n\n'),  // Wrong: converts to string
+```
+to:
+```javascript
+sql: result.sql,  // Correct: keeps as array
+```
+
 ## Recent Fixes Applied
 
 ### 1. Generate Mock Button Feedback (Fixed)

@@ -2,7 +2,7 @@
 
 import { useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
-import { Save, Play, Wand2, LogOut, Code, RotateCcw } from 'lucide-react';
+import { Save, Play, Wand2, LogOut, Code, RotateCcw, BookOpen } from 'lucide-react';
 import { signOut } from 'next-auth/react';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@/components/ui/resizable';
@@ -14,6 +14,8 @@ import { useEditorStore } from '@/stores/editor-store';
 import { generateMockDataForRules } from '@/lib/mocker';
 import { compileRules } from '@/lib/compiler';
 import Image from 'next/image';
+import buildVersion from '../../../build-version.json';
+import { AboutDialog } from '@/components/about-dialog';
 
 export default function StudioPage() {
   const {
@@ -147,7 +149,86 @@ export default function StudioPage() {
     }
   }, [currentRule, code, setCompiledSql, setExecutionResults]);
 
-  const handleExecute = useCallback(async () => {
+  // Execute only the current rule being edited (uses unsaved code from editor)
+  const handleExecuteCurrent = useCallback(async () => {
+    if (!currentRule) {
+      setExecutionResults([{
+        ruleId: 'info',
+        ruleName: 'Info',
+        success: false,
+        error: 'Please select a rule first.',
+      }]);
+      return;
+    }
+
+    if (!code || code.trim().length === 0) {
+      setExecutionResults([{
+        ruleId: 'info',
+        ruleName: 'Info',
+        success: false,
+        error: 'No code to execute.',
+      }]);
+      return;
+    }
+
+    setIsExecuting(true);
+    setExecutionResults([]);
+
+    try {
+      // Generate mock data for current rule (using editor code, not saved code)
+      const mockResult = generateMockDataForRules([
+        { name: currentRule.name, code: code }
+      ]);
+
+      // Compile the current rule
+      const result = compileRules([{ name: currentRule.name, code: code, isActive: true }]);
+      const compiledRules = [{
+        name: currentRule.name,
+        sql: result.sql,
+        targetTable: `rout_${currentRule.name.toLowerCase()}`,
+      }];
+
+      // Call execute API
+      const response = await fetch('/api/execute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          rules: compiledRules,
+          mockData: mockResult.eadv.map((row) => ({
+            eid: row.eid,
+            att: row.att,
+            dt: row.dt || null,
+            val: row.val,
+          })),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.error) {
+        setExecutionResults([{
+          ruleId: 'error',
+          ruleName: 'Error',
+          success: false,
+          error: data.error,
+        }]);
+      } else {
+        setExecutionResults(data.results);
+      }
+    } catch (error) {
+      setExecutionResults([{
+        ruleId: 'error',
+        ruleName: 'Error',
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      }]);
+    } finally {
+      setIsExecuting(false);
+    }
+  }, [currentRule, code, setIsExecuting, setExecutionResults]);
+
+  // Execute all active rules in the workspace (uses saved code)
+  const handleExecuteAll = useCallback(async () => {
     if (!currentWorkspace) return;
 
     const activeRules = rules.filter((r) => r.workspaceId === currentWorkspace.id && r.isActive);
@@ -175,7 +256,7 @@ export default function StudioPage() {
         const result = compileRules([{ name: rule.name, code: rule.code, isActive: true }]);
         return {
           name: rule.name,
-          sql: result.sql.join('\n\n'),
+          sql: result.sql,  // Keep as array - executeStatements expects string[]
           targetTable: `rout_${rule.name.toLowerCase()}`,
         };
       });
@@ -257,7 +338,7 @@ export default function StudioPage() {
       {/* Header */}
       <header className="flex h-14 shrink-0 items-center justify-between border-b px-4">
         <div className="flex items-center gap-3">
-          <Image src="/icon.svg" alt="Picorules" width={28} height={28} className="rounded" />
+          <Image src="/android-chrome-192x192.png" alt="Picorules" width={28} height={28} className="rounded" />
           <h1 className="text-lg font-semibold">Picorules Studio</h1>
           {currentWorkspace && (
             <span className="text-sm text-muted-foreground">
@@ -273,6 +354,17 @@ export default function StudioPage() {
 
         <div className="flex items-center gap-2">
           <ThemeToggle />
+          <AboutDialog />
+          <Button
+            variant="ghost"
+            size="sm"
+            asChild
+            title="Documentation"
+          >
+            <a href="https://docs.picorules.com" target="_blank" rel="noopener noreferrer">
+              <BookOpen className="h-4 w-4" />
+            </a>
+          </Button>
           <Button
             variant="ghost"
             size="sm"
@@ -310,11 +402,22 @@ export default function StudioPage() {
           </Button>
           <Button
             size="sm"
-            onClick={handleExecute}
-            disabled={!currentWorkspace || isExecuting}
+            onClick={handleExecuteCurrent}
+            disabled={!currentRule || isExecuting}
+            title="Execute current rule (uses editor code)"
           >
             <Play className="h-4 w-4 mr-2" />
-            {isExecuting ? 'Executing...' : 'Execute'}
+            {isExecuting ? 'Executing...' : 'Run'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExecuteAll}
+            disabled={!currentWorkspace || isExecuting}
+            title="Execute all active rules in workspace"
+          >
+            <Play className="h-4 w-4 mr-2" />
+            Run All
           </Button>
           <div className="w-px h-6 bg-border mx-1" />
           <Button
@@ -337,6 +440,9 @@ export default function StudioPage() {
           </div>
           <div className="flex-1 min-h-0">
             <RuleList />
+          </div>
+          <div className="px-3 py-2 text-xs text-muted-foreground border-t">
+            Build-{buildVersion.year}-{String(buildVersion.month).padStart(2, '0')}-{buildVersion.build}
           </div>
         </aside>
 

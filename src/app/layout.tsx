@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   title: "Picorules Studio",
   description: "A mini IDE for creating and testing Picorules clinical decision support rules",
   icons: {
-    icon: "/icon.svg",
+    icon: "/favicon.ico",
   },
 };
 
